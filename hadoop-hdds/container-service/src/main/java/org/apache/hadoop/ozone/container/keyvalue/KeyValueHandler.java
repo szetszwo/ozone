@@ -487,13 +487,11 @@ public class KeyValueHandler extends Handler {
         ContainerLayoutVersion.getConfiguredVersion(conf);
     KeyValueContainerData newContainerData = new KeyValueContainerData(
         containerID, layoutVersion, maxContainerSize, request.getPipelineID(),
-        getDatanodeId());
+        getDatanodeId(), request.getCreateContainer().getReplicaIndex());
     State state = request.getCreateContainer().getState();
     if (state != null) {
       newContainerData.setState(state);
     }
-    newContainerData.setReplicaIndex(request.getCreateContainer()
-        .getReplicaIndex());
 
     // TODO: Add support to add metadataList to ContainerData. Add metadata
     // to container during creation.

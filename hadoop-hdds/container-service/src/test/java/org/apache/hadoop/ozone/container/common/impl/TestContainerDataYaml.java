@@ -74,14 +74,13 @@ public class TestContainerDataYaml {
     KeyValueContainerData keyValueContainerData = new KeyValueContainerData(
         containerID, layoutVersion, MAXSIZE,
         UUID.randomUUID().toString(),
-        UUID.randomUUID().toString());
+        UUID.randomUUID().toString(), replicaIndex);
     keyValueContainerData.setContainerDBType(CONTAINER_DB_TYPE);
     keyValueContainerData.setMetadataPath(testRoot.getAbsolutePath());
     keyValueContainerData.setChunksPath(testRoot.getAbsolutePath());
     keyValueContainerData.updateDataScanTime(SCAN_TIME);
     keyValueContainerData.setSchemaVersion(
         VersionedDatanodeFeatures.SchemaV2.chooseSchemaVersion());
-    keyValueContainerData.setReplicaIndex(replicaIndex);
     keyValueContainerData.setDataChecksum(12345);
 
     File containerFile = new File(testRoot, containerPath);

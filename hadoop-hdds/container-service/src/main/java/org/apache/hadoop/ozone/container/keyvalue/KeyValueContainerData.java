@@ -110,8 +110,20 @@ public class KeyValueContainerData extends ContainerData {
    */
   public KeyValueContainerData(long id, ContainerLayoutVersion layoutVersion,
       long size, String originPipelineId, String originNodeId) {
+    this(id, layoutVersion, size, originPipelineId, originNodeId, 0);
+  }
+
+  /**
+   * Constructs KeyValueContainerData object.
+   * @param id - ContainerId
+   * @param layoutVersion container layout
+   * @param size - maximum size of the container in bytes
+   * @param replicaIndex - Replica index of the container
+   */
+  public KeyValueContainerData(long id, ContainerLayoutVersion layoutVersion,
+      long size, String originPipelineId, String originNodeId, int replicaIndex) {
     super(ContainerProtos.ContainerType.KeyValueContainer, id, layoutVersion,
-        size, originPipelineId, originNodeId);
+        size, originPipelineId, originNodeId, replicaIndex);
     this.deleteTransactionId = 0;
     finalizedBlockSet =  ConcurrentHashMap.newKeySet();
   }

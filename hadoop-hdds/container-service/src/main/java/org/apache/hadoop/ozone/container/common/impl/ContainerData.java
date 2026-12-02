@@ -103,7 +103,7 @@ public abstract class ContainerData {
 
   private boolean isEmpty;
 
-  private int replicaIndex;
+  private final int replicaIndex;
 
   /** Timestamp of last data scan (milliseconds since Unix Epoch).
    * {@code null} if not yet scanned (or timestamp not recorded,
@@ -137,11 +137,12 @@ public abstract class ContainerData {
    * @param size - Container maximum size in bytes
    * @param originPipelineId - Pipeline Id where this container is/was created
    * @param originNodeId - Node Id where this container is/was created
+   * @param replicaIndex - Replica index of this container
    */
   protected ContainerData(ContainerType type, long containerId,
                           ContainerLayoutVersion layoutVersion, long size,
                           String originPipelineId,
-                          String originNodeId) {
+                          String originNodeId, int replicaIndex) {
     this.containerType = Objects.requireNonNull(type, "type == null");
     this.containerID = containerId;
     this.layOutVersion = layoutVersion.getVersion();
@@ -152,6 +153,7 @@ public abstract class ContainerData {
 
     this.originPipelineId = originPipelineId;
     this.originNodeId = originNodeId;
+    this.replicaIndex = replicaIndex;
     this.isEmpty = false;
     this.checksum = ZERO_CHECKSUM;
     this.dataChecksum = UNSET_DATA_CHECKSUM;
@@ -160,8 +162,7 @@ public abstract class ContainerData {
   protected ContainerData(ContainerData source) {
     this(source.getContainerType(), source.getContainerID(),
         source.getLayoutVersion(), source.getMaxSize(),
-        source.getOriginPipelineId(), source.getOriginNodeId());
-    replicaIndex = source.getReplicaIndex();
+        source.getOriginPipelineId(), source.getOriginNodeId(), source.getReplicaIndex());
   }
 
   /**
@@ -205,10 +206,6 @@ public abstract class ContainerData {
 
   public int getReplicaIndex() {
     return replicaIndex;
-  }
-
-  public void setReplicaIndex(int replicaIndex) {
-    this.replicaIndex = replicaIndex;
   }
 
   /**

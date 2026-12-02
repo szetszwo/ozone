@@ -259,10 +259,12 @@ public final class ContainerDataYaml {
             OzoneConsts.ORIGIN_PIPELINE_ID);
         String originNodeId = (String) nodes.get(OzoneConsts.ORIGIN_NODE_ID);
 
+        final Object replicaIndex = nodes.get(REPLICA_INDEX);
+
         //When a new field is added, it needs to be added here.
         KeyValueContainerData kvData = new KeyValueContainerData(
             (long) nodes.get(OzoneConsts.CONTAINER_ID), containerLayoutVersion,
-            size, originPipelineId, originNodeId);
+            size, originPipelineId, originNodeId, replicaIndex == null ? 0 : ((Long) replicaIndex).intValue());
 
         kvData.setContainerDBType((String)nodes.get(
             OzoneConsts.CONTAINER_DB_TYPE));
@@ -279,11 +281,6 @@ public final class ContainerDataYaml {
             .setState(ContainerProtos.ContainerDataProto.State.valueOf(state));
         String schemaVersion = (String) nodes.get(OzoneConsts.SCHEMA_VERSION);
         kvData.setSchemaVersion(schemaVersion);
-        final Object replicaIndex = nodes.get(REPLICA_INDEX);
-        if (replicaIndex != null) {
-          kvData.setReplicaIndex(
-              ((Long) replicaIndex).intValue());
-        }
         return kvData;
       }
     }
