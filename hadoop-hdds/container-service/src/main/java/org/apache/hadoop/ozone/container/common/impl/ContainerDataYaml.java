@@ -33,6 +33,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import org.apache.hadoop.hdds.protocol.datanode.proto.ContainerProtos;
 import org.apache.hadoop.hdds.protocol.datanode.proto.ContainerProtos.ContainerType;
+import org.apache.hadoop.hdds.protocol.proto.HddsProtos.ReplicationType;
 import org.apache.hadoop.hdds.scm.container.common.helpers.StorageContainerException;
 import org.apache.hadoop.hdds.server.YamlUtils;
 import org.apache.hadoop.ozone.OzoneConsts;
@@ -264,7 +265,8 @@ public final class ContainerDataYaml {
         //When a new field is added, it needs to be added here.
         KeyValueContainerData kvData = new KeyValueContainerData(
             (long) nodes.get(OzoneConsts.CONTAINER_ID), containerLayoutVersion,
-            size, originPipelineId, originNodeId, replicaIndex == null ? 0 : ((Long) replicaIndex).intValue());
+            size, originPipelineId, originNodeId,
+            ReplicationType.RATIS, replicaIndex == null ? 0 : ((Long) replicaIndex).intValue());
 
         kvData.setContainerDBType((String)nodes.get(
             OzoneConsts.CONTAINER_DB_TYPE));

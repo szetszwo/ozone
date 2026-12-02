@@ -30,12 +30,12 @@ import static org.apache.hadoop.ozone.OzoneConsts.STATE;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.google.common.annotations.VisibleForTesting;
-import com.google.common.collect.Lists;
 import jakarta.annotation.Nullable;
 import java.io.IOException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -46,6 +46,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.apache.hadoop.hdds.protocol.datanode.proto.ContainerProtos;
 import org.apache.hadoop.hdds.protocol.datanode.proto.ContainerProtos.ContainerDataProto;
 import org.apache.hadoop.hdds.protocol.datanode.proto.ContainerProtos.ContainerType;
+import org.apache.hadoop.hdds.protocol.proto.HddsProtos.ReplicationType;
 import org.apache.hadoop.hdds.protocol.proto.StorageContainerDatanodeProtocolProtos.ContainerReplicaProto;
 import org.apache.hadoop.ozone.container.common.helpers.ContainerUtils;
 import org.apache.hadoop.ozone.container.common.volume.HddsVolume;
@@ -103,6 +104,12 @@ public abstract class ContainerData {
 
   private boolean isEmpty;
 
+  /** ReplicationType of the container. */
+  private final ReplicationType replicationType;
+  /**
+   * Non-zero only for EC, e.g. RS-6-3-1024k: data replicas have index 1-6 and parity replicas have index 7-9.
+   * Other types (e.g. RATIS, CHAINED) always have replicaIndex 0.
+   */
   private final int replicaIndex;
 
   /** Timestamp of last data scan (milliseconds since Unix Epoch).
@@ -117,7 +124,7 @@ public abstract class ContainerData {
 
   // Common Fields need to be stored in .container file.
   protected static final List<String> YAML_FIELDS =
-      Collections.unmodifiableList(Lists.newArrayList(
+      Collections.unmodifiableList(Arrays.asList(
       CONTAINER_TYPE,
       CONTAINER_ID,
       LAYOUTVERSION,
@@ -137,12 +144,13 @@ public abstract class ContainerData {
    * @param size - Container maximum size in bytes
    * @param originPipelineId - Pipeline Id where this container is/was created
    * @param originNodeId - Node Id where this container is/was created
+   * @param replicationType - ReplicationType of the container
    * @param replicaIndex - Replica index of this container
    */
-  protected ContainerData(ContainerType type, long containerId,
-                          ContainerLayoutVersion layoutVersion, long size,
-                          String originPipelineId,
-                          String originNodeId, int replicaIndex) {
+  @SuppressWarnings("checkstyle:ParameterNumber")
+  protected ContainerData(ContainerType type, long containerId, ContainerLayoutVersion layoutVersion,
+      long size, String originPipelineId, String originNodeId,
+      ReplicationType replicationType, int replicaIndex) {
     this.containerType = Objects.requireNonNull(type, "type == null");
     this.containerID = containerId;
     this.layOutVersion = layoutVersion.getVersion();
@@ -153,6 +161,7 @@ public abstract class ContainerData {
 
     this.originPipelineId = originPipelineId;
     this.originNodeId = originNodeId;
+    this.replicationType = Objects.requireNonNull(replicationType, "replicationType == null");
     this.replicaIndex = replicaIndex;
     this.isEmpty = false;
     this.checksum = ZERO_CHECKSUM;
@@ -162,7 +171,8 @@ public abstract class ContainerData {
   protected ContainerData(ContainerData source) {
     this(source.getContainerType(), source.getContainerID(),
         source.getLayoutVersion(), source.getMaxSize(),
-        source.getOriginPipelineId(), source.getOriginNodeId(), source.getReplicaIndex());
+        source.getOriginPipelineId(), source.getOriginNodeId(),
+        source.getReplicationType(), source.getReplicaIndex());
   }
 
   /**
@@ -502,6 +512,11 @@ public abstract class ContainerData {
    */
   public String getOriginPipelineId() {
     return originPipelineId;
+  }
+
+  /** @return the {@link ReplicationType} of the origin pipeline of this container. */
+  public ReplicationType getReplicationType() {
+    return replicationType;
   }
 
   /**
