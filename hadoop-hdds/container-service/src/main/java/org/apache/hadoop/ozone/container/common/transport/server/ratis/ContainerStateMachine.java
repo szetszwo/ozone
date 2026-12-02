@@ -614,6 +614,7 @@ public class ContainerStateMachine extends BaseStateMachine {
     final DispatcherContext context =
         DispatcherContext
             .newBuilder(DispatcherContext.Op.WRITE_STATE_MACHINE_DATA)
+            .setReplicationType(replicationType)
             .setTerm(term)
             .setLogIndex(entryIndex)
             .setStage(DispatcherContext.WriteChunkStage.WRITE_DATA)
@@ -777,6 +778,7 @@ public class ContainerStateMachine extends BaseStateMachine {
       throws IOException {
     checkStreamPutBlock(streamInit, request);
     final DispatcherContext context = DispatcherContext.newBuilder(DispatcherContext.Op.STREAM_LINK)
+        .setReplicationType(replicationType)
         .setStage(DispatcherContext.WriteChunkStage.COMBINED)
         .setContainer2BCSIDMap(container2BCSIDMap)
         .build();
@@ -801,6 +803,7 @@ public class ContainerStateMachine extends BaseStateMachine {
       channel.force(false);
     }
     final DispatcherContext context = DispatcherContext.newBuilder(DispatcherContext.Op.STREAM_COMMAND)
+        .setReplicationType(replicationType)
         .setStage(DispatcherContext.WriteChunkStage.COMBINED)
         .setContainer2BCSIDMap(container2BCSIDMap)
         .build();
@@ -820,6 +823,7 @@ public class ContainerStateMachine extends BaseStateMachine {
         DispatcherContext context =
             DispatcherContext
                 .newBuilder(DispatcherContext.Op.STREAM_INIT)
+                .setReplicationType(replicationType)
                 .setStage(DispatcherContext.WriteChunkStage.WRITE_DATA)
                 .setContainer2BCSIDMap(container2BCSIDMap)
                 .setWriteVersion(ClientCommandsUtils.getWritePipelineVersion(requestProto))
@@ -1209,6 +1213,7 @@ public class ContainerStateMachine extends BaseStateMachine {
       removeStateMachineDataIfMajorityFollowSync(index);
       final DispatcherContext.Builder builder = DispatcherContext
           .newBuilder(DispatcherContext.Op.APPLY_TRANSACTION)
+          .setReplicationType(replicationType)
           .setTerm(trx.getLogEntry().getTerm())
           .setLogIndex(index);
 

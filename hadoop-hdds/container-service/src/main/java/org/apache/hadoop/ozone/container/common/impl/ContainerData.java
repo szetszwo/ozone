@@ -26,6 +26,7 @@ import static org.apache.hadoop.ozone.OzoneConsts.MAX_SIZE;
 import static org.apache.hadoop.ozone.OzoneConsts.METADATA;
 import static org.apache.hadoop.ozone.OzoneConsts.ORIGIN_NODE_ID;
 import static org.apache.hadoop.ozone.OzoneConsts.ORIGIN_PIPELINE_ID;
+import static org.apache.hadoop.ozone.OzoneConsts.REPLICATION_TYPE;
 import static org.apache.hadoop.ozone.OzoneConsts.STATE;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -46,6 +47,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.apache.hadoop.hdds.protocol.datanode.proto.ContainerProtos;
 import org.apache.hadoop.hdds.protocol.datanode.proto.ContainerProtos.ContainerDataProto;
 import org.apache.hadoop.hdds.protocol.datanode.proto.ContainerProtos.ContainerType;
+import org.apache.hadoop.hdds.protocol.proto.HddsProtos.ReplicationType;
 import org.apache.hadoop.hdds.protocol.proto.StorageContainerDatanodeProtocolProtos.ContainerReplicaProto;
 import org.apache.hadoop.ozone.container.common.helpers.ContainerUtils;
 import org.apache.hadoop.ozone.container.common.volume.HddsVolume;
@@ -88,6 +90,8 @@ public abstract class ContainerData {
   private final String originPipelineId;
   //ID of the datanode where this container is created
   private final String originNodeId;
+  /** ReplicationType written to the .container file; null (i.e. not found) means RATIS for backward compatibility. */
+  private String replicationType;
 
   /** Read/write/block statistics of this container. **/
   private final Statistics statistics = new Statistics();
@@ -120,6 +124,7 @@ public abstract class ContainerData {
       Collections.unmodifiableList(Lists.newArrayList(
       CONTAINER_TYPE,
       CONTAINER_ID,
+      REPLICATION_TYPE,
       LAYOUTVERSION,
       STATE,
       METADATA,
@@ -162,6 +167,7 @@ public abstract class ContainerData {
         source.getLayoutVersion(), source.getMaxSize(),
         source.getOriginPipelineId(), source.getOriginNodeId());
     replicaIndex = source.getReplicaIndex();
+    replicationType = source.replicationType;
   }
 
   /**
@@ -505,6 +511,15 @@ public abstract class ContainerData {
    */
   public String getOriginPipelineId() {
     return originPipelineId;
+  }
+
+  /** @return the {@link ReplicationType} of the origin pipeline of this container. */
+  public ReplicationType getReplicationType() {
+    return replicationType == null ? ReplicationType.RATIS : ReplicationType.valueOf(replicationType);
+  }
+
+  public void setReplicationType(ReplicationType type) {
+    this.replicationType = type == null || type == ReplicationType.RATIS ? null : type.name();
   }
 
   /**

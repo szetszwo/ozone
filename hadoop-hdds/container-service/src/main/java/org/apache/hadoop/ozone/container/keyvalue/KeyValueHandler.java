@@ -111,6 +111,7 @@ import org.apache.hadoop.hdds.protocol.datanode.proto.ContainerProtos.PutSmallFi
 import org.apache.hadoop.hdds.protocol.datanode.proto.ContainerProtos.ReadBlockRequestProto;
 import org.apache.hadoop.hdds.protocol.datanode.proto.ContainerProtos.Type;
 import org.apache.hadoop.hdds.protocol.datanode.proto.ContainerProtos.WriteChunkRequestProto;
+import org.apache.hadoop.hdds.protocol.proto.HddsProtos.ReplicationType;
 import org.apache.hadoop.hdds.scm.ByteStringConversion;
 import org.apache.hadoop.hdds.scm.OzoneClientConfig;
 import org.apache.hadoop.hdds.scm.ScmConfigKeys;
@@ -343,7 +344,7 @@ public class KeyValueHandler extends Handler {
 
     switch (cmdType) {
     case CreateContainer:
-      return handler.handleCreateContainer(request, kvContainer);
+      return handler.handleCreateContainer(request, kvContainer, DispatcherContext.replicationType(dispatcherContext));
     case ReadContainer:
       return handler.handleReadContainer(request, kvContainer);
     case UpdateContainer:
@@ -447,7 +448,7 @@ public class KeyValueHandler extends Handler {
    * ContainerSet and sends an ICR to the SCM.
    */
   ContainerCommandResponseProto handleCreateContainer(
-      ContainerCommandRequestProto request, KeyValueContainer kvContainer) {
+      ContainerCommandRequestProto request, KeyValueContainer kvContainer, ReplicationType replicationType) {
     if (!request.hasCreateContainer()) {
       if (LOG.isDebugEnabled()) {
         LOG.debug("Malformed Create Container request. trace ID: {}",
@@ -493,6 +494,7 @@ public class KeyValueHandler extends Handler {
     }
     newContainerData.setReplicaIndex(request.getCreateContainer()
         .getReplicaIndex());
+    newContainerData.setReplicationType(replicationType);
 
     // TODO: Add support to add metadataList to ContainerData. Add metadata
     // to container during creation.

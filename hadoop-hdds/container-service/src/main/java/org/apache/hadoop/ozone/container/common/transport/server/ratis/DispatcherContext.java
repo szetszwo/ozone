@@ -23,6 +23,7 @@ import java.util.Objects;
 import org.apache.hadoop.hdds.HDDSVersion;
 import org.apache.hadoop.hdds.annotation.InterfaceAudience;
 import org.apache.hadoop.hdds.annotation.InterfaceStability;
+import org.apache.hadoop.hdds.protocol.proto.HddsProtos.ReplicationType;
 import org.apache.hadoop.util.Time;
 import org.apache.ratis.server.protocol.TermIndex;
 import org.apache.ratis.util.Preconditions;
@@ -58,6 +59,8 @@ public final class DispatcherContext {
   // the component version the client asked the datanode to execute this write at
   // defaults to HDDSVersion.ZDU (the safe cross-domain floor) when the client did not supply one
   private final HDDSVersion writeVersion;
+
+  private final ReplicationType replicationType;
 
   private final boolean releaseSupported;
   private volatile Runnable releaseMethod;
@@ -140,6 +143,10 @@ public final class DispatcherContext {
     return context == null ? Op.NULL : context.getOp();
   }
 
+  public static ReplicationType replicationType(DispatcherContext context) {
+    return context == null ? ReplicationType.RATIS : context.getReplicationType();
+  }
+
   private DispatcherContext(Builder b) {
     this.op = Objects.requireNonNull(b.op, "op == null");
     this.term = b.term;
@@ -147,6 +154,7 @@ public final class DispatcherContext {
     this.stage = b.stage;
     this.container2BCSIDMap = b.container2BCSIDMap;
     this.writeVersion = b.writeVersion;
+    this.replicationType = Objects.requireNonNull(b.replicationType, "replicationType == null");
     this.releaseSupported = b.releaseSupported;
   }
 
@@ -177,6 +185,10 @@ public final class DispatcherContext {
    */
   public HDDSVersion getWriteVersion() {
     return writeVersion;
+  }
+
+  private ReplicationType getReplicationType() {
+    return replicationType;
   }
 
   public long getStartTime() {
@@ -226,6 +238,7 @@ public final class DispatcherContext {
     private long logIndex;
     private Map<Long, Long> container2BCSIDMap;
     private HDDSVersion writeVersion = HDDSVersion.ZDU;
+    private ReplicationType replicationType = ReplicationType.RATIS;
     private boolean releaseSupported;
 
     private Builder(Op op) {
@@ -284,6 +297,11 @@ public final class DispatcherContext {
      */
     public Builder setWriteVersion(HDDSVersion version) {
       this.writeVersion = version;
+      return this;
+    }
+
+    public Builder setReplicationType(ReplicationType type) {
+      this.replicationType = type;
       return this;
     }
 

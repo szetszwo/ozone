@@ -17,6 +17,7 @@
 
 package org.apache.hadoop.ozone.container.common.impl;
 
+import static org.apache.hadoop.ozone.OzoneConsts.REPLICATION_TYPE;
 import static org.apache.hadoop.ozone.OzoneConsts.REPLICA_INDEX;
 import static org.apache.hadoop.ozone.container.keyvalue.KeyValueContainerData.KEYVALUE_YAML_TAG;
 
@@ -33,6 +34,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import org.apache.hadoop.hdds.protocol.datanode.proto.ContainerProtos;
 import org.apache.hadoop.hdds.protocol.datanode.proto.ContainerProtos.ContainerType;
+import org.apache.hadoop.hdds.protocol.proto.HddsProtos.ReplicationType;
 import org.apache.hadoop.hdds.scm.container.common.helpers.StorageContainerException;
 import org.apache.hadoop.hdds.server.YamlUtils;
 import org.apache.hadoop.ozone.OzoneConsts;
@@ -283,6 +285,10 @@ public final class ContainerDataYaml {
         if (replicaIndex != null) {
           kvData.setReplicaIndex(
               ((Long) replicaIndex).intValue());
+        }
+        final String replicationType = (String) nodes.get(REPLICATION_TYPE);
+        if (replicationType != null) {
+          kvData.setReplicationType(ReplicationType.valueOf(replicationType));
         }
         return kvData;
       }

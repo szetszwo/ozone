@@ -34,6 +34,7 @@ import org.apache.hadoop.hdds.HddsConfigKeys;
 import org.apache.hadoop.hdds.conf.ConfigurationSource;
 import org.apache.hadoop.hdds.conf.OzoneConfiguration;
 import org.apache.hadoop.hdds.protocol.datanode.proto.ContainerProtos;
+import org.apache.hadoop.hdds.protocol.proto.HddsProtos.ReplicationType;
 import org.apache.hadoop.ozone.OzoneConsts;
 import org.apache.hadoop.ozone.container.common.helpers.ContainerUtils;
 import org.apache.hadoop.ozone.container.keyvalue.ContainerLayoutTestInfo;
@@ -69,6 +70,11 @@ public class TestContainerDataYaml {
    */
   private File createContainerFile(long containerID, int replicaIndex)
       throws IOException {
+    return createContainerFile(containerID, replicaIndex, ReplicationType.RATIS);
+  }
+
+  private File createContainerFile(long containerID, int replicaIndex, ReplicationType replicationType)
+      throws IOException {
     String containerPath = containerID + ".container";
 
     KeyValueContainerData keyValueContainerData = new KeyValueContainerData(
@@ -82,6 +88,7 @@ public class TestContainerDataYaml {
     keyValueContainerData.setSchemaVersion(
         VersionedDatanodeFeatures.SchemaV2.chooseSchemaVersion());
     keyValueContainerData.setReplicaIndex(replicaIndex);
+    keyValueContainerData.setReplicationType(replicationType);
     keyValueContainerData.setDataChecksum(12345);
 
     File containerFile = new File(testRoot, containerPath);
@@ -270,6 +277,29 @@ public class TestContainerDataYaml {
     KeyValueContainerData kvData = (KeyValueContainerData) ContainerDataYaml
         .readContainerFile(containerFile);
     ContainerUtils.verifyContainerFileChecksum(kvData, conf);
+  }
+
+  /**
+   * Test that a non-RATIS {@link ReplicationType} is persisted in the .container file,
+   * and that RATIS is not persisted so that the .container file is unchanged.
+   */
+  @ContainerLayoutTestInfo.ContainerTest
+  public void testReplicationTypeInContainerFile(ContainerLayoutVersion layout) throws IOException {
+    setLayoutVersion(layout);
+
+    final File ratisFile = createContainerFile(testContainerID++, 0, ReplicationType.RATIS);
+    assertThat(FileUtils.readFileToString(ratisFile, Charset.defaultCharset()))
+        .doesNotContain(OzoneConsts.REPLICATION_TYPE);
+    final ContainerData ratis = ContainerDataYaml.readContainerFile(ratisFile);
+    assertEquals(ReplicationType.RATIS, ratis.getReplicationType());
+    ContainerUtils.verifyContainerFileChecksum(ratis, conf);
+
+    final File chainedFile = createContainerFile(testContainerID++, 0, ReplicationType.CHAINED);
+    assertThat(FileUtils.readFileToString(chainedFile, Charset.defaultCharset()))
+        .contains(OzoneConsts.REPLICATION_TYPE + ": CHAINED");
+    final ContainerData chained = ContainerDataYaml.readContainerFile(chainedFile);
+    assertEquals(ReplicationType.CHAINED, chained.getReplicationType());
+    ContainerUtils.verifyContainerFileChecksum(chained, conf);
   }
 
   private KeyValueContainerData getKeyValueContainerData() throws IOException {
