@@ -25,6 +25,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -65,26 +66,18 @@ public final class NodeSchemaLoader {
   private static final String LAYER_DEFAULT_NAME = "default";
 
   private static final int LAYOUT_VERSION = 1;
-  private static volatile NodeSchemaLoader instance = null;
 
   private NodeSchemaLoader() { }
-
-  public static NodeSchemaLoader getInstance() {
-    if (instance == null) {
-      instance = new NodeSchemaLoader();
-    }
-    return instance;
-  }
 
   /**
    * Class to house keep the result of parsing a network topology schema file.
    */
   public static class NodeSchemaLoadResult {
-    private List<NodeSchema> schemaList;
-    private boolean enforcePrefix;
+    private final List<NodeSchema> schemaList;
+    private final boolean enforcePrefix;
 
     NodeSchemaLoadResult(List<NodeSchema> schemaList, boolean enforcePrefix) {
-      this.schemaList = schemaList;
+      this.schemaList = Collections.unmodifiableList(schemaList);
       this.enforcePrefix = enforcePrefix;
     }
 
@@ -102,7 +95,7 @@ public final class NodeSchemaLoader {
    * @param schemaFilePath path of schema file
    * @return all valid node schemas defined in schema file
    */
-  public NodeSchemaLoadResult loadSchemaFromFile(String schemaFilePath)
+  public static NodeSchemaLoadResult loadSchemaFromFile(String schemaFilePath)
       throws FileNotFoundException {
     try {
       File schemaFile = new File(schemaFilePath);
@@ -150,7 +143,7 @@ public final class NodeSchemaLoader {
     }
   }
 
-  private NodeSchemaLoadResult loadSchemaFromStream(String schemaFilePath,
+  private static NodeSchemaLoadResult loadSchemaFromStream(String schemaFilePath,
       InputStream stream)
       throws ParserConfigurationException, SAXException, IOException {
     if (FilenameUtils.getExtension(schemaFilePath).toLowerCase()
@@ -170,7 +163,7 @@ public final class NodeSchemaLoader {
    * @throws SAXException xml file has some invalid elements
    * @throws IllegalArgumentException xml file content is logically invalid
    */
-  private NodeSchemaLoadResult loadSchema(InputStream inputStream) throws
+  private static NodeSchemaLoadResult loadSchema(InputStream inputStream) throws
       ParserConfigurationException, SAXException, IOException {
     LOG.info("Loading network topology layer schema file");
     // Read and parse the schema file.
@@ -220,7 +213,7 @@ public final class NodeSchemaLoader {
    * @return all valid node schemas defined in schema file
    * @throws IllegalArgumentException xml file content is logically invalid
    */
-  private NodeSchemaLoadResult loadSchemaFromYaml(InputStream schemaFile) {
+  private static NodeSchemaLoadResult loadSchemaFromYaml(InputStream schemaFile) {
     LOG.info("Loading network topology layer schema file {}", schemaFile);
     NodeSchemaLoadResult finalSchema;
 
@@ -271,7 +264,7 @@ public final class NodeSchemaLoader {
    * @param root root element
    * @return layout version
    */
-  private int loadLayoutVersion(Element root) {
+  private static int loadLayoutVersion(Element root) {
     int layoutVersion;
     Text text = (Text) root.getElementsByTagName(LAYOUT_VERSION_TAG)
         .item(0).getFirstChild();
@@ -295,7 +288,7 @@ public final class NodeSchemaLoader {
    * @param root root element
    * @return A map of node schemas with layer ID and layer schema
    */
-  private Map<String, NodeSchema> loadLayersSection(Element root) {
+  private static Map<String, NodeSchema> loadLayersSection(Element root) {
     NodeList elements = root.getElementsByTagName(LAYER_TAG);
     Map<String, NodeSchema> schemas = new HashMap<>();
     for (int i = 0; i < elements.getLength(); i++) {
@@ -357,7 +350,7 @@ public final class NodeSchemaLoader {
    * @param schemas schema map
    * @return all valid node schemas defined in schema file
    */
-  private NodeSchemaLoadResult loadTopologySection(Element root,
+  private static NodeSchemaLoadResult loadTopologySection(Element root,
       Map<String, NodeSchema> schemas) {
     NodeList elements = root.getElementsByTagName(TOPOLOGY_TAG)
         .item(0).getChildNodes();
@@ -437,7 +430,7 @@ public final class NodeSchemaLoader {
    * @param element network topology node layer element
    * @return ECSchema
    */
-  private NodeSchema parseLayerElement(Element element) {
+  private static NodeSchema parseLayerElement(Element element) {
     NodeList fields = element.getChildNodes();
     LayerType type = null;
     int cost = 0;

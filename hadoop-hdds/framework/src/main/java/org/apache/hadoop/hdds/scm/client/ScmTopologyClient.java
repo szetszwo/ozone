@@ -32,10 +32,10 @@ import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.apache.hadoop.hdds.conf.ConfigurationSource;
-import org.apache.hadoop.hdds.scm.ScmConfigKeys;
 import org.apache.hadoop.hdds.scm.net.InnerNode;
 import org.apache.hadoop.hdds.scm.net.NetworkTopology;
 import org.apache.hadoop.hdds.scm.net.NetworkTopologyImpl;
+import org.apache.hadoop.hdds.scm.net.NodeSchemaManager;
 import org.apache.hadoop.hdds.scm.protocol.ScmBlockLocationProtocol;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -62,16 +62,18 @@ public class ScmTopologyClient {
     return cache.get();
   }
 
+  private void setCache(NodeSchemaManager schemaManager, InnerNode clusterTree) {
+    cache.updateAndGet(previous -> previous != null && clusterTree.equals(previous.getNode(ROOT)) ?
+        previous : new NetworkTopologyImpl(schemaManager, clusterTree, null));
+    LOG.info("Updated network topology fetched from SCM: {}.", clusterTree);
+  }
+
   public void start(ConfigurationSource conf) throws IOException {
     final InnerNode initialTopology =
         scmBlockLocationProtocol.getNetworkTopology();
-    LOG.info("Initial network topology fetched from SCM: {}.",
-        initialTopology);
-    cache.set(new NetworkTopologyImpl(conf.get(
-        ScmConfigKeys.OZONE_SCM_NETWORK_TOPOLOGY_SCHEMA_FILE,
-        ScmConfigKeys.OZONE_SCM_NETWORK_TOPOLOGY_SCHEMA_FILE_DEFAULT),
-        initialTopology));
-    scheduleNetworkTopologyPoller(conf, Instant.now());
+    final NodeSchemaManager schemaManager = NodeSchemaManager.init(conf);
+    setCache(schemaManager, initialTopology);
+    scheduleNetworkTopologyPoller(schemaManager, parseRefreshDuration(conf));
   }
 
   public void stop() {
@@ -88,10 +90,8 @@ public class ScmTopologyClient {
     }
   }
 
-  private void scheduleNetworkTopologyPoller(ConfigurationSource conf,
-                                             Instant initialInvocation) {
-    Duration refreshDuration = parseRefreshDuration(conf);
-    Instant nextRefresh = initialInvocation.plus(refreshDuration);
+  private void scheduleNetworkTopologyPoller(NodeSchemaManager schemaManager, Duration refreshDuration) {
+    final Instant nextRefresh = Instant.now().plus(refreshDuration);
     ThreadFactory threadFactory = new ThreadFactoryBuilder()
         .setNameFormat("NetworkTopologyPoller")
         .setDaemon(true)
@@ -101,7 +101,7 @@ public class ScmTopologyClient {
 
     LOG.debug("Scheduling NetworkTopologyPoller with an initial delay of {}.",
         initialDelay);
-    executorService.scheduleAtFixedRate(() -> checkAndRefresh(conf),
+    executorService.scheduleAtFixedRate(() -> checkAndRefresh(schemaManager),
         initialDelay.toMillis(), refreshDuration.toMillis(),
         TimeUnit.MILLISECONDS);
   }
@@ -114,17 +114,10 @@ public class ScmTopologyClient {
     return Duration.ofMillis(refreshDurationInMs);
   }
 
-  private synchronized void checkAndRefresh(ConfigurationSource conf) {
-    InnerNode current = (InnerNode) cache.get().getNode(ROOT);
+  private synchronized void checkAndRefresh(NodeSchemaManager schemaManager) {
     try {
       InnerNode newTopology = scmBlockLocationProtocol.getNetworkTopology();
-      if (!newTopology.equals(current)) {
-        cache.set(new NetworkTopologyImpl(conf.get(
-            ScmConfigKeys.OZONE_SCM_NETWORK_TOPOLOGY_SCHEMA_FILE,
-            ScmConfigKeys.OZONE_SCM_NETWORK_TOPOLOGY_SCHEMA_FILE_DEFAULT),
-            newTopology));
-        LOG.info("Updated network topology fetched from SCM: {}.", newTopology);
-      }
+      setCache(schemaManager, newTopology);
     } catch (IOException e) {
       throw new UncheckedIOException(
           "Error fetching updated network topology from SCM", e);

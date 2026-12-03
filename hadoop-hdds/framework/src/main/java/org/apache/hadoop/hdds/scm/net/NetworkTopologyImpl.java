@@ -21,7 +21,6 @@ import static org.apache.hadoop.hdds.scm.net.NetConstants.ANCESTOR_GENERATION_DE
 import static org.apache.hadoop.hdds.scm.net.NetConstants.ROOT;
 import static org.apache.hadoop.hdds.scm.net.NetConstants.SCOPE_REVERSE_STR;
 
-import com.google.common.annotations.VisibleForTesting;
 import com.google.common.base.Preconditions;
 import com.google.common.collect.Lists;
 import java.util.ArrayList;
@@ -51,54 +50,34 @@ public class NetworkTopologyImpl implements NetworkTopology {
   private static final Logger LOG =
       LoggerFactory.getLogger(NetworkTopologyImpl.class);
 
-  /** The Inner node crate factory. */
-  private final InnerNode.Factory factory;
   /** The root cluster tree. */
   private final InnerNode clusterTree;
   /** Depth of all leaf nodes. */
   private final int maxLevel;
-  /** Schema manager. */
-  private final NodeSchemaManager schemaManager;
   /** The algorithm to randomize nodes with equal distances. */
   private final Consumer<List<? extends Node>> shuffleOperation;
   /** Lock to coordinate cluster tree access. */
   private final ReadWriteLock netlock = new ReentrantReadWriteLock(true);
 
+  static InnerNode newRootNode(NodeSchemaManager schemaManager) {
+    final int cost = schemaManager.getCost(NetConstants.ROOT_LEVEL);
+    return InnerNodeImpl.FACTORY.newInnerNode(ROOT, null, null, NetConstants.ROOT_LEVEL, cost);
+  }
+
+  public NetworkTopologyImpl(NodeSchemaManager schemaManager, InnerNode clusterTree,
+      Consumer<List<? extends Node>> shuffleOperation) {
+    Objects.requireNonNull(schemaManager, "schemaManager == null");
+    this.clusterTree = clusterTree != null ? clusterTree : newRootNode(schemaManager);
+    this.maxLevel = schemaManager.getMaxLevel();
+    this.shuffleOperation = shuffleOperation != null ? shuffleOperation : Collections::shuffle;
+  }
+
   public NetworkTopologyImpl(ConfigurationSource conf) {
-    schemaManager = NodeSchemaManager.getInstance();
-    schemaManager.init(conf);
-    shuffleOperation = Collections::shuffle;
-    maxLevel = schemaManager.getMaxLevel();
-    factory = InnerNodeImpl.FACTORY;
-    clusterTree = factory.newInnerNode(ROOT, null, null,
-        NetConstants.ROOT_LEVEL,
-        schemaManager.getCost(NetConstants.ROOT_LEVEL));
+    this(conf, null);
   }
 
-  public NetworkTopologyImpl(String schemaFile, InnerNode clusterTree) {
-    schemaManager = NodeSchemaManager.getInstance();
-    schemaManager.init(schemaFile);
-    maxLevel = schemaManager.getMaxLevel();
-    shuffleOperation = Collections::shuffle;
-    factory = InnerNodeImpl.FACTORY;
-    this.clusterTree = clusterTree;
-  }
-
-  @VisibleForTesting
-  public NetworkTopologyImpl(NodeSchemaManager manager,
-                             Consumer<List<? extends Node>> shuffleOperation) {
-    schemaManager = manager;
-    this.shuffleOperation = shuffleOperation;
-    maxLevel = schemaManager.getMaxLevel();
-    factory = InnerNodeImpl.FACTORY;
-    clusterTree = factory.newInnerNode(ROOT, null, null,
-        NetConstants.ROOT_LEVEL,
-        schemaManager.getCost(NetConstants.ROOT_LEVEL));
-  }
-
-  @VisibleForTesting
-  public NetworkTopologyImpl(NodeSchemaManager manager) {
-    this(manager, Collections::shuffle);
+  public NetworkTopologyImpl(ConfigurationSource conf, InnerNode clusterTree) {
+    this(NodeSchemaManager.init(conf), clusterTree, null);
   }
 
   /**

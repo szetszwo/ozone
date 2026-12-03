@@ -58,8 +58,7 @@ import org.apache.hadoop.hdds.scm.container.placement.algorithms.SCMContainerPla
 import org.apache.hadoop.hdds.scm.container.replication.ReplicationTestUtil.NodeOperationalStateAndIndex;
 import org.apache.hadoop.hdds.scm.exceptions.SCMException;
 import org.apache.hadoop.hdds.scm.net.NetworkTopology;
-import org.apache.hadoop.hdds.scm.net.NetworkTopologyImpl;
-import org.apache.hadoop.hdds.scm.net.NodeSchemaManager;
+import org.apache.hadoop.hdds.scm.net.NetworkTopologyTestUtil;
 import org.apache.hadoop.hdds.scm.node.DatanodeInfo;
 import org.apache.hadoop.hdds.scm.node.NodeManager;
 import org.apache.hadoop.hdds.scm.node.NodeStatus;
@@ -216,7 +215,7 @@ public class TestRatisMisReplicationHandler extends MisReplicationHandlerTests {
   @Test
   public void testCopyWaitsForUsableNodeOnAnotherRack() throws IOException {
     // rack0 has the replicas on node0-2 and a free node3. Both nodes of rack1 are decommissioned.
-    NetworkTopology topology = new NetworkTopologyImpl(NodeSchemaManager.getInstance());
+    NetworkTopology topology = NetworkTopologyTestUtil.newNetworkTopologyImpl();
     NodeManager nodeManager = mock(NodeManager.class);
     when(nodeManager.getClusterNetworkTopologyMap()).thenReturn(topology);
     when(nodeManager.hasAvailableSpace(any())).thenReturn(true);

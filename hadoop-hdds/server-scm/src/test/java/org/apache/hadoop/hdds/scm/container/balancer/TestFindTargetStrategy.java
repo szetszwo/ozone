@@ -31,9 +31,7 @@ import org.apache.hadoop.hdds.protocol.MockDatanodeDetails;
 import org.apache.hadoop.hdds.scm.container.MockNodeManager;
 import org.apache.hadoop.hdds.scm.container.placement.metrics.SCMNodeStat;
 import org.apache.hadoop.hdds.scm.net.NetworkTopology;
-import org.apache.hadoop.hdds.scm.net.NetworkTopologyImpl;
-import org.apache.hadoop.hdds.scm.net.NodeSchema;
-import org.apache.hadoop.hdds.scm.net.NodeSchemaManager;
+import org.apache.hadoop.hdds.scm.net.NetworkTopologyTestUtil;
 import org.apache.hadoop.hdds.scm.node.DatanodeUsageInfo;
 import org.junit.jupiter.api.Test;
 
@@ -123,16 +121,8 @@ public class TestFindTargetStrategy {
   @Test
   public void testFindTargetGreedyByNetworkTopology() {
     // network topology with default cost
-    List<NodeSchema> schemas = new ArrayList<>();
-    schemas.add(ROOT_SCHEMA);
-    schemas.add(RACK_SCHEMA);
-    schemas.add(NODEGROUP_SCHEMA);
-    schemas.add(LEAF_SCHEMA);
-
-    NodeSchemaManager manager = NodeSchemaManager.getInstance();
-    manager.init(schemas.toArray(new NodeSchema[0]), true);
-    NetworkTopology newCluster =
-        new NetworkTopologyImpl(manager);
+    NetworkTopology newCluster = NetworkTopologyTestUtil.newNetworkTopologyImpl(true, null,
+        ROOT_SCHEMA, RACK_SCHEMA, NODEGROUP_SCHEMA, LEAF_SCHEMA);
 
     DatanodeDetails source =
         MockDatanodeDetails.createDatanodeDetails("1.1.1.1", "/r1/ng1");

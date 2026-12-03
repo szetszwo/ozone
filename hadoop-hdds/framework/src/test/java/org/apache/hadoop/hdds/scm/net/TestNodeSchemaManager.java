@@ -40,8 +40,7 @@ class TestNodeSchemaManager {
     String filePath = classLoader.getResource(
         "./networkTopologyTestFiles/good.xml").getPath();
     conf.set(ScmConfigKeys.OZONE_SCM_NETWORK_TOPOLOGY_SCHEMA_FILE, filePath);
-    manager = NodeSchemaManager.getInstance();
-    manager.init(conf);
+    manager = NodeSchemaManager.init(conf);
   }
 
   @Test

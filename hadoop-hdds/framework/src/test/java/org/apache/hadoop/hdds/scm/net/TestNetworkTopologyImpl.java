@@ -26,6 +26,8 @@ import static org.apache.hadoop.hdds.scm.net.NetConstants.RACK_SCHEMA;
 import static org.apache.hadoop.hdds.scm.net.NetConstants.REGION_SCHEMA;
 import static org.apache.hadoop.hdds.scm.net.NetConstants.ROOT;
 import static org.apache.hadoop.hdds.scm.net.NetConstants.ROOT_SCHEMA;
+import static org.apache.hadoop.hdds.scm.net.NetworkTopologyTestUtil.initNodeSchemaManager;
+import static org.apache.hadoop.hdds.scm.net.NetworkTopologyTestUtil.newNetworkTopologyImpl;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -67,7 +69,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /** Test the network topology functions. */
-class TestNetworkTopologyImpl {
+public class TestNetworkTopologyImpl {
   private static final Logger LOG = LoggerFactory.getLogger(
       TestNetworkTopologyImpl.class);
   private NetworkTopology cluster;
@@ -87,8 +89,7 @@ class TestNetworkTopologyImpl {
   }
 
   void initNetworkTopology(NodeSchema[] schemas, Node[] nodeArray) {
-    NodeSchemaManager.getInstance().init(schemas, true);
-    cluster = new NetworkTopologyImpl(NodeSchemaManager.getInstance(),
+    cluster = new NetworkTopologyImpl(initNodeSchemaManager(true, schemas), null,
         mockedShuffleOperation);
     dataNodes = nodeArray.clone();
     for (Node dataNode : dataNodes) {
@@ -228,9 +229,8 @@ class TestNetworkTopologyImpl {
   void testCreateInvalidTopology() {
     NodeSchema[] schemas =
         new NodeSchema[]{ROOT_SCHEMA, RACK_SCHEMA, LEAF_SCHEMA};
-    NodeSchemaManager.getInstance().init(schemas, true);
-    NetworkTopology newCluster = new NetworkTopologyImpl(
-        NodeSchemaManager.getInstance(), mockedShuffleOperation);
+    NetworkTopology newCluster = new NetworkTopologyImpl(initNodeSchemaManager(true, schemas), null,
+        mockedShuffleOperation);
     Node[] invalidDataNodes = new Node[] {
         createDatanode("1.1.1.1", "/r1"),
         createDatanode("2.2.2.2", "/r2"),
@@ -256,6 +256,29 @@ class TestNetworkTopologyImpl {
     NetworkTopology newCluster = new NetworkTopologyImpl(conf);
     LOG.info("network topology max level = {}", newCluster.getMaxLevel());
     assertEquals(4, newCluster.getMaxLevel());
+  }
+
+  @Test
+  void testInitWithClusterTreeAssertsCosts() {
+    String filePath = Thread.currentThread().getContextClassLoader()
+        .getResource("./networkTopologyTestFiles/good.xml").getPath();
+    // good.xml: ROOT, rack and nodegroup all cost 1, the same as the default schemas.
+    InnerNode sameCosts = buildClusterTree(ROOT_SCHEMA, RACK_SCHEMA, NODEGROUP_SCHEMA);
+    assertEquals(4, newNetworkTopologyImpl(filePath, sameCosts).getMaxLevel());
+
+    InnerNode differentCosts = buildClusterTree(ROOT_SCHEMA,
+        new NodeSchema.Builder().setType(NodeSchema.LayerType.INNER_NODE).setCost(3).build(), NODEGROUP_SCHEMA);
+    IllegalStateException e = assertThrows(IllegalStateException.class,
+        () -> newNetworkTopologyImpl(filePath, differentCosts));
+    assertThat(e).hasMessageContaining("Cost mismatched at level 2");
+  }
+
+  /** @return a tree with a datanode at /r1/ng1, like the tree OM gets from SCM. */
+  private static InnerNode buildClusterTree(NodeSchema root, NodeSchema rack, NodeSchema nodegroup) {
+    final NetworkTopology topology = newNetworkTopologyImpl(true, null,
+        root, rack, nodegroup, LEAF_SCHEMA);
+    topology.add(createDatanode("1.1.1.1", "/r1/ng1"));
+    return (InnerNode) topology.getNode(ROOT);
   }
 
   @ParameterizedTest
@@ -756,16 +779,8 @@ class TestNetworkTopologyImpl {
   @Test
   void testCost() {
     // network topology with default cost
-    List<NodeSchema> schemas = new ArrayList<>();
-    schemas.add(ROOT_SCHEMA);
-    schemas.add(RACK_SCHEMA);
-    schemas.add(NODEGROUP_SCHEMA);
-    schemas.add(LEAF_SCHEMA);
-
-    NodeSchemaManager manager = NodeSchemaManager.getInstance();
-    manager.init(schemas.toArray(new NodeSchema[0]), true);
-    NetworkTopology newCluster =
-        new NetworkTopologyImpl(manager, mockedShuffleOperation);
+    NodeSchemaManager manager = initNodeSchemaManager(true, ROOT_SCHEMA, RACK_SCHEMA, NODEGROUP_SCHEMA, LEAF_SCHEMA);
+    NetworkTopology newCluster = new NetworkTopologyImpl(manager, null, mockedShuffleOperation);
     Node[] nodeList = new Node[] {
         createDatanode("1.1.1.1", "/r1/ng1"),
         createDatanode("2.2.2.2", "/r1/ng1"),
@@ -795,18 +810,14 @@ class TestNetworkTopologyImpl {
     assertEquals(6, newCluster.getDistanceCost(nodeList[0], nodeList[3]));
 
     // network topology with customized cost
-    schemas.clear();
-    schemas.add(new NodeSchema.Builder()
-        .setType(NodeSchema.LayerType.ROOT).setCost(5).build());
-    schemas.add(new NodeSchema.Builder()
-        .setType(NodeSchema.LayerType.INNER_NODE).setCost(3).build());
-    schemas.add(new NodeSchema.Builder()
-        .setType(NodeSchema.LayerType.INNER_NODE).setCost(1).build());
-    schemas.add(new NodeSchema.Builder()
-        .setType(NodeSchema.LayerType.LEAF_NODE).build());
-    manager = NodeSchemaManager.getInstance();
-    manager.init(schemas.toArray(new NodeSchema[0]), true);
-    newCluster = new NetworkTopologyImpl(manager, mockedShuffleOperation);
+    NodeSchema[] schemas = {
+        new NodeSchema.Builder().setType(NodeSchema.LayerType.ROOT).setCost(5).build(),
+        new NodeSchema.Builder().setType(NodeSchema.LayerType.INNER_NODE).setCost(3).build(),
+        new NodeSchema.Builder().setType(NodeSchema.LayerType.INNER_NODE).setCost(1).build(),
+        new NodeSchema.Builder().setType(NodeSchema.LayerType.LEAF_NODE).build()
+    };
+    manager = initNodeSchemaManager(true, schemas);
+    newCluster = new NetworkTopologyImpl(manager, null, mockedShuffleOperation);
     for (Node node: nodeList) {
       newCluster.add(node);
     }
@@ -941,15 +952,8 @@ class TestNetworkTopologyImpl {
   @Test
   void testSingleNodeRackWithAffinityNode() {
     // network topology with default cost
-    List<NodeSchema> schemas = new ArrayList<>();
-    schemas.add(ROOT_SCHEMA);
-    schemas.add(RACK_SCHEMA);
-    schemas.add(LEAF_SCHEMA);
-
-    NodeSchemaManager manager = NodeSchemaManager.getInstance();
-    manager.init(schemas.toArray(new NodeSchema[0]), true);
-    NetworkTopology newCluster =
-        new NetworkTopologyImpl(manager, mockedShuffleOperation);
+    NodeSchemaManager manager = initNodeSchemaManager(true);
+    NetworkTopology newCluster = new NetworkTopologyImpl(manager, null, mockedShuffleOperation);
     Node node = createDatanode("1.1.1.1", "/r1");
     newCluster.add(node);
     Node chosenNode =
@@ -965,16 +969,8 @@ class TestNetworkTopologyImpl {
 
   @Test
   void testUpdateNode() {
-    List<NodeSchema> schemas = new ArrayList<>();
-    schemas.add(ROOT_SCHEMA);
-    schemas.add(DATACENTER_SCHEMA);
-    schemas.add(RACK_SCHEMA);
-    schemas.add(LEAF_SCHEMA);
-
-    NodeSchemaManager manager = NodeSchemaManager.getInstance();
-    manager.init(schemas.toArray(new NodeSchema[0]), true);
-    NetworkTopology newCluster =
-            new NetworkTopologyImpl(manager, mockedShuffleOperation);
+    NodeSchemaManager manager = initNodeSchemaManager(true, ROOT_SCHEMA, DATACENTER_SCHEMA, ROOT_SCHEMA, LEAF_SCHEMA);
+    NetworkTopology newCluster = new NetworkTopologyImpl(manager, null, mockedShuffleOperation);
     Node node = createDatanode("1.1.1.1", "/d1/r1");
     newCluster.add(node);
     assertTrue(newCluster.contains(node));

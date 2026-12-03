@@ -48,7 +48,7 @@ class TestYamlSchemaLoader {
     String filePath = classLoader.getResource(
         "./networkTopologyTestFiles/" + schemaFile).getPath();
     Throwable e = assertThrows(IllegalArgumentException.class, () ->
-        NodeSchemaLoader.getInstance().loadSchemaFromFile(filePath));
+        NodeSchemaLoader.loadSchemaFromFile(filePath));
     assertThat(e).hasMessageContaining(errMsg);
   }
 
@@ -57,7 +57,7 @@ class TestYamlSchemaLoader {
     String filePath = classLoader.getResource(
         "./networkTopologyTestFiles/good.yaml").getPath();
     assertDoesNotThrow(() ->
-        NodeSchemaLoader.getInstance().loadSchemaFromFile(filePath));
+        NodeSchemaLoader.loadSchemaFromFile(filePath));
   }
 
   @Test
@@ -65,7 +65,7 @@ class TestYamlSchemaLoader {
     String filePath = classLoader.getResource(
         "./networkTopologyTestFiles/good.yaml").getPath() + ".backup";
     Throwable e = assertThrows(FileNotFoundException.class, () ->
-        NodeSchemaLoader.getInstance().loadSchemaFromFile(filePath));
+        NodeSchemaLoader.loadSchemaFromFile(filePath));
     assertThat(e).hasMessageContaining("not found");
   }
 
@@ -75,7 +75,7 @@ class TestYamlSchemaLoader {
         "network-topology-default.yaml").getPath();
     NodeSchemaLoader.NodeSchemaLoadResult result =
         assertDoesNotThrow(() ->
-            NodeSchemaLoader.getInstance().loadSchemaFromFile(filePath));
+            NodeSchemaLoader.loadSchemaFromFile(filePath));
     assertEquals(3, result.getSchemaList().size());
   }
 }

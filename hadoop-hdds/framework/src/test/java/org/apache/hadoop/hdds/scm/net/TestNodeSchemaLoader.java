@@ -70,14 +70,14 @@ public class TestNodeSchemaLoader {
   public void testInvalid(String schemaFile, String errMsg) {
     String filePath = getClassloaderResourcePath(schemaFile);
     Exception e = assertThrows(IllegalArgumentException.class,
-        () -> NodeSchemaLoader.getInstance().loadSchemaFromFile(filePath));
+        () -> NodeSchemaLoader.loadSchemaFromFile(filePath));
     assertMessageContains(e.getMessage(), errMsg, schemaFile);
   }
 
   @Test
   public void testGood() throws Exception {
     String filePath = getClassloaderResourcePath(VALID_SCHEMA_FILE);
-    NodeSchemaLoader.getInstance().loadSchemaFromFile(filePath);
+    NodeSchemaLoader.loadSchemaFromFile(filePath);
   }
 
   @Test
@@ -85,7 +85,7 @@ public class TestNodeSchemaLoader {
     String filePath = getClassloaderResourcePath(VALID_SCHEMA_FILE)
         .replace(VALID_SCHEMA_FILE, "non-existent.xml");
     Exception e = assertThrows(FileNotFoundException.class,
-        () -> NodeSchemaLoader.getInstance().loadSchemaFromFile(filePath));
+        () -> NodeSchemaLoader.loadSchemaFromFile(filePath));
     assertMessageContains(e.getMessage(), "not found", "non-existent.xml");
   }
 
